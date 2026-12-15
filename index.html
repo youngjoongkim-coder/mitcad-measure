@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Eh2iu9HJYSKEVcF1QR7BA0niFfo1t8OT8pesUkycuos='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' mitcad-preview: blob:; object-src 'none'; base-uri 'self';">
+    <title>MitCad Measure</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">{"imports": {"three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/"}}</script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="MitCad Measure 홈">
+        <span class="brand-mark">M</span>
+        <span>MITCAD <strong>MEASURE</strong></span>
+      </a>
+      <div class="top-actions">
+        <label class="density-control">
+          <span>밀도 <small>g/cm³</small></span>
+          <input id="density" type="number" min="0.001" step="0.01" value="7.85">
+        </label>
+        <button id="engine-button" class="button button-quiet">엔진 연결</button>
+        <button id="open-button" class="button button-primary">파일 열기 <span>⌘O</span></button>
+        <input id="file-input" type="file" hidden accept=".mitcad,.step,.stp,.iges,.igs,.brep,.stl,.obj,.gltf,.glb,.3mf">
+      </div>
+    </header>
+
+    <main>
+      <section id="welcome" class="welcome">
+        <div class="welcome-card" id="drop-zone">
+          <div class="cube-icon" aria-hidden="true"><span></span></div>
+          <p class="eyebrow">CAD INSPECTION WORKSPACE</p>
+          <h1>형상을 열고,<br><em>정확하게</em> 확인하세요.</h1>
+          <p class="welcome-copy">STEP·IGES는 정확 형상으로 치수와 질량을 계산하고, STL·OBJ·3MF는 메쉬 기준으로 분석합니다.</p>
+          <button class="button button-primary button-large" id="welcome-open">3D 파일 선택 <span>↗</span></button>
+          <p class="drop-hint">또는 파일을 이 영역으로 끌어오세요</p>
+          <div class="format-list"><span>STEP</span><span>IGES</span><span>STL</span><span>OBJ</span><span>3MF</span><span>GLTF</span></div>
+        </div>
+        <div class="welcome-foot">
+          <span><i class="status-dot"></i> MitCad geometry engine</span>
+          <span>MIT License · Local processing</span>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace hidden">
+        <aside class="sidebar">
+          <div class="section-title"><span>측정 결과</span><span class="live-pill">LIVE</span></div>
+          <div class="file-card">
+            <div class="file-symbol">3D</div>
+            <div class="file-meta"><strong id="file-name">파일 이름</strong><small id="file-format">CAD FILE</small></div>
+          </div>
+          <p class="group-label">형상 데이터</p>
+          <div class="metric-card">
+            <div class="metric-heading"><span>외형 크기</span><span class="metric-icon">↗</span></div>
+            <div id="size-value" class="metric-value">—</div>
+            <div id="size-note" class="metric-note">X × Y × Z · mm</div>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-card compact"><div class="metric-heading">체적</div><div id="volume-value" class="metric-value">—</div><div class="metric-note">cm³</div></div>
+            <div class="metric-card compact"><div class="metric-heading">중량</div><div id="mass-value" class="metric-value">—</div><div class="metric-note">kg · 설정 밀도 적용</div></div>
+          </div>
+          <p class="group-label">살두께 분석 <span class="accuracy-tag">0.02 mm 편차</span></p>
+          <div class="thickness-card">
+            <div class="thickness-row"><span><i class="legend-dot thin"></i>최소 두께</span><strong id="thin-value">—</strong></div>
+            <div class="thickness-row"><span><i class="legend-dot thick"></i>최대 두께</span><strong id="thick-value">—</strong></div>
+            <div class="thickness-scale"><span></span><span></span><span></span><span></span><span></span></div>
+            <p class="metric-note">면 안쪽 법선 레이 샘플링 기준</p>
+          </div>
+          <section class="cost-section">
+            <div class="cost-section-head">
+              <p class="group-label">공정별 원가 예측</p>
+              <button id="cost-settings-button" class="text-button">입력값 설정</button>
+            </div>
+            <div id="cost-context" class="cost-context">STP를 열면 후보 공정과 예상 비용을 계산합니다.</div>
+            <div id="process-list" class="process-list">
+              <div class="empty-process">원가 입력값은 로컬에 저장됩니다.</div>
+            </div>
+            <div id="cost-warning" class="cost-warning">예시 요율을 실제 공장 단가로 바꾸면 참고 견적을 볼 수 있습니다.</div>
+          </section>
+          <div id="engine-warning" class="engine-warning hidden"></div>
+          <details class="raw-details">
+            <summary>엔진 결과 데이터</summary>
+            <pre id="raw-result"></pre>
+          </details>
+          <div class="sidebar-footer">계산은 이 기기에서 로컬로 처리됩니다.</div>
+        </aside>
+
+        <section class="viewport-shell">
+          <div class="viewport-top">
+            <div><span class="view-label">3D VIEW</span><span id="view-file-name" class="view-file-name"></span></div>
+            <div class="view-actions"><button id="fit-button" title="화면 맞춤">화면 맞춤</button><button id="reset-button" title="보기 초기화">초기화</button></div>
+          </div>
+          <div id="viewport" class="viewport">
+            <div id="viewer-empty" class="viewer-empty"><div class="loader"></div><span>형상을 불러오는 중…</span></div>
+            <div class="axis-label axis-x">X</div><div class="axis-label axis-y">Y</div><div class="axis-label axis-z">Z</div>
+          </div>
+          <div class="viewport-bottom">
+            <div class="view-legend"><span><i class="legend-dot thin"></i>얇은 영역</span><span><i class="legend-dot thick"></i>두꺼운 영역</span></div>
+            <span id="model-status">회전 · 확대/축소 · 이동</span>
+          </div>
+          <div id="progress-toast" class="progress-toast hidden"><span class="loader small"></span><span id="progress-text">MitCad 엔진 처리 중…</span></div>
+        </section>
+      </section>
+    </main>
+    <dialog id="cost-settings-dialog" class="settings-dialog">
+      <div class="dialog-heading">
+        <div><p class="eyebrow">COST PROFILE</p><h2>원가 입력값</h2></div>
+        <button id="cost-settings-close" class="dialog-close" aria-label="닫기">×</button>
+      </div>
+      <p class="dialog-note">오프라인 예측용 요율입니다. 입력한 시간당 요율·소재 단가는 선택 통화 기준이며, 환율 변환 없이 계산합니다. 실제 공급업체·공장 단가와 다를 수 있으니 수정해 사용하세요.</p>
+      <div class="settings-grid">
+        <label>통화
+          <select id="cost-currency"><option value="KRW">KRW · 원</option><option value="USD">USD · 달러</option><option value="EUR">EUR · 유로</option><option value="JPY">JPY · 엔</option></select>
+        </label>
+        <label>제조 수량
+          <input id="cost-quantity" type="number" min="1" step="1">
+        </label>
+        <label>소재
+          <select id="cost-material">
+            <option value="auto">STEP 재질 자동 인식</option><option value="steel">강철</option><option value="stainless">스테인리스강</option><option value="aluminum">알루미늄</option><option value="titanium">티타늄</option><option value="brass">황동</option><option value="plastic">플라스틱</option>
+          </select>
+        </label>
+        <label>밀도 <small>g/cm³</small>
+          <input id="cost-density" type="number" min="0.001" step="0.01">
+        </label>
+        <label class="wide-setting">소재 단가 <small>선택 통화 / kg</small>
+          <input id="cost-material-price" type="number" min="0" step="0.01">
+        </label>
+      </div>
+      <div class="rate-heading"><span>공정</span><span>시간당 요율</span><span>셋업비 / 로트</span></div>
+      <div id="rate-fields" class="rate-fields">
+        <label data-process="milling"><span>CNC 밀링·드릴링</span><input data-rate="milling" type="number" min="0" step="100"><input data-setup="milling" type="number" min="0" step="100"></label>
+        <label data-process="turning"><span>CNC 선반</span><input data-rate="turning" type="number" min="0" step="100"><input data-setup="turning" type="number" min="0" step="100"></label>
+        <label data-process="sheet"><span>판금·절곡</span><input data-rate="sheet" type="number" min="0" step="100"><input data-setup="sheet" type="number" min="0" step="100"></label>
+        <label data-process="casting"><span>주조</span><input data-rate="casting" type="number" min="0" step="100"><input data-setup="casting" type="number" min="0" step="100"></label>
+        <label data-process="forging"><span>단조</span><input data-rate="forging" type="number" min="0" step="100"><input data-setup="forging" type="number" min="0" step="100"></label>
+        <label data-process="additive"><span>3D 프린팅</span><input data-rate="additive" type="number" min="0" step="100"><input data-setup="additive" type="number" min="0" step="100"></label>
+      </div>
+      <div class="dialog-actions"><button id="cost-settings-cancel" class="button button-quiet">취소</button><button id="cost-settings-save" class="button button-primary">저장</button></div>
+    </dialog>
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>

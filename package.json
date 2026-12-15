@@ -1,0 +1,22 @@
+{
+  "name": "mitcad-measure",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "A fast desktop measurement companion for MitCad",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist:win": "node tools/package-windows.cjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  },
+  "allowScripts": {
+    "electron@45.7.0": true
+  }
+}
